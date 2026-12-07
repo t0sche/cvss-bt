@@ -18,13 +18,13 @@ jobs:
             - name: Checkout code dir
               uses: actions/checkout@v2
 
-            - name: Read and Compare Date in Last Run File
+            # Each run publishes a release tagged with the day's date, so an
+            # existing tag means today's data has already been released.
+            - name: Check for Today's Release
               run: |
-                LAST_RUN_DATE=$(cut -d'T' -f1 code/last_run.txt)
-                CURRENT_DATE=$(date -u +"%Y-%m-%d")
-                echo "Last Run Date: $LAST_RUN_DATE"
-                echo "Current Date: $CURRENT_DATE"
-                if [[ "$LAST_RUN_DATE" == "$CURRENT_DATE" ]]; then
+                TAG="v$(date -u +%Y.%m.%d)"
+                echo "Today's tag: $TAG"
+                if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
                   echo "The enrichment has already run today. Exiting."
                   exit 1
                 else

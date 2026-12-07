@@ -5,6 +5,8 @@ on:
     workflows: ["Check for new EPSS data"]
     types:
       - completed
+  # A manual run is a dry run: it builds and checks the data but tags and
+  # releases nothing. Publishing only happens after the EPSS check.
   workflow_dispatch:
 
 permissions:
@@ -13,7 +15,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     steps:
     - name: Checkout repository
       uses: actions/checkout@v2
@@ -43,12 +45,18 @@ jobs:
         unzip -o "*.zip"
         rm -f *.zip
 
+    # The data lives only in the releases, so the latest release is the
+    # baseline that the completeness check compares against.
+    - name: Download Previous Release
+      run: |
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/previous-cvss-bt.csv" \
+          "https://github.com/${{ github.repository }}/releases/latest/download/cvss-bt.csv"
+
     - name: Run Enrichment Process
       timeout-minutes: 60
       env:
         VULNCHECK_API_KEY: ${{ secrets.VULNCHECK_API_KEY }}
       run: |
-        cp cvss-bt.csv "$RUNNER_TEMP/previous-cvss-bt.csv"
         python -u code/process_nvd.py
 
     - name: Check Completeness
@@ -63,26 +71,25 @@ jobs:
       run: |
         python -u code/generate_sankey.py cvss-bt.csv CVSS-BT-Enrichment.png
 
-    - name: setup git config
+    - name: Summarize Outputs
       run: |
-        git config user.name "GitHub Actions Bot"
-        git config user.email "<>"
+        {
+          echo "### Release files (bytes)"
+          echo '```'
+          du -b cvss-bt.csv cvss-bt.parquet CVSS-BT-Enrichment.png
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
 
+    # Nothing is committed: the data, Parquet file and diagram are published
+    # only as release assets. Creating the release creates the day's tag.
     - name: Generate tag
+      if: ${{ github.event_name == 'workflow_run' }}
       id: generate_tag
       run: |
-        echo "::set-output name=tag::v$(date +%Y.%m.%d)"
-
-    - name: Commit and push if there are changes
-      run: |
-        git add cvss-bt.csv code/last_run.txt CVSS-BT-Enrichment.png
-        git commit -m "Updated CVSS-BT data $(date +%Y-%m-%d)" -a || exit 0
-        git push origin HEAD:main
-        tag="${{ steps.generate_tag.outputs.tag }}"
-        git tag -a "$tag" -m "Updated CVSS-BT data $(date +%Y-%m-%d)"
-        git push origin "$tag"
+        echo "tag=v$(date -u +%Y.%m.%d)" >> "$GITHUB_OUTPUT"
 
     - name: Create Release
+      if: ${{ github.event_name == 'workflow_run' }}
       id: create_release
       uses: actions/create-release@v1
       env:
@@ -94,6 +101,7 @@ jobs:
         prerelease: false
 
     - name: Upload Release Asset
+      if: ${{ github.event_name == 'workflow_run' }}
       id: upload-release-asset 
       uses: actions/upload-release-asset@v1
       env:
@@ -105,6 +113,7 @@ jobs:
         asset_content_type: text/plain
 
     - name: Upload Parquet Release Asset
+      if: ${{ github.event_name == 'workflow_run' }}
       id: upload-parquet-asset
       uses: actions/upload-release-asset@v1
       env:
@@ -114,6 +123,18 @@ jobs:
         asset_path: ./cvss-bt.parquet
         asset_name: cvss-bt.parquet
         asset_content_type: application/octet-stream
+
+    - name: Upload Diagram Release Asset
+      if: ${{ github.event_name == 'workflow_run' }}
+      id: upload-diagram-asset
+      uses: actions/upload-release-asset@v1
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        upload_url: ${{ steps.create_release.outputs.upload_url }}
+        asset_path: ./CVSS-BT-Enrichment.png
+        asset_name: CVSS-BT-Enrichment.png
+        asset_content_type: image/png
 
     # Runs after publishing so EPSS updates still ship; a failure flags a stale NVD backup.
     - name: Check Freshness
