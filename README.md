@@ -63,11 +63,14 @@ This repository continuously enriches and publishes CVSS Temporal Scores based o
 
 The CVSS-BT dataset covers all non-rejected CVEs in NVD with enriched temporal scores and is published daily in both CSV and Parquet formats.
 
+> **Changed in December 2026:** the data is published only in the daily releases. The repository no longer carries `cvss-bt.csv`, so links to `raw.githubusercontent.com/t0sche/cvss-bt/main/cvss-bt.csv` stop working. Use `https://github.com/t0sche/cvss-bt/releases/latest/download/cvss-bt.csv` instead, which always serves the newest release. It redirects, so your client has to follow redirects (`curl -L`, for example).
+
 ### Download from Releases
 
-Download the latest data files from the [Releases page](https://github.com/t0sche/cvss-bt/releases/latest):
-- **cvss-bt.csv** - Full dataset in CSV format (large; tens of MB)
+Download the latest data files from the [Releases page](https://github.com/t0sche/cvss-bt/releases/latest). Each daily release is tagged `vYYYY.MM.DD`.
+- **cvss-bt.csv** - Full dataset in CSV format (about 100 MB)
 - **cvss-bt.parquet** - Full dataset in Parquet format (smaller, more efficient)
+- **CVSS-BT-Enrichment.png** - The severity mapping diagram below
 
 You can also download programmatically:
 ```bash
@@ -78,18 +81,11 @@ curl -L -o cvss-bt.csv https://github.com/t0sche/cvss-bt/releases/latest/downloa
 curl -L -o cvss-bt.parquet https://github.com/t0sche/cvss-bt/releases/latest/download/cvss-bt.parquet
 ```
 
-### Clone the Repository
-
-Clone this repository to access the latest CSV file:
-```bash
-git clone https://github.com/t0sche/cvss-bt.git
-```
-
-**Note:** The CSV file is large and will not render on GitHub's web interface. Download the file or clone the repository to view the data.
+To get a specific day's data, replace `latest/download` with `download/vYYYY.MM.DD`.
 
 ## CVSS Visual Mapping
-This diagram is regenerated with every daily release. It shows how each CVE's CVSS base severity changes once threat intelligence is applied (CVSS-BT severity), and which exploit maturity drove that change. Generate it locally with `python code/generate_sankey.py`.
-![CVSS-BT Mapping](CVSS-BT-Enrichment.png)
+This diagram is regenerated with every daily release. It shows how each CVE's CVSS base severity changes once threat intelligence is applied (CVSS-BT severity), and which exploit maturity drove that change. Generate it locally from a downloaded `cvss-bt.csv` with `python code/generate_sankey.py`.
+![CVSS-BT Mapping](https://github.com/t0sche/cvss-bt/releases/latest/download/CVSS-BT-Enrichment.png)
 
 ## Acknowledgements
 

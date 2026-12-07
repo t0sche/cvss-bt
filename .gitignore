@@ -5,3 +5,6 @@
 *.zip
 *.parquet
 code/__pycache__/
+/cvss-bt.csv
+/CVSS-BT-Enrichment.png
+/code/last_run.txt
